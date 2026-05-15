@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>全富國際商務中心 - 會議室預約系統</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+        }
+    </script>
+    <style>
+        body { font-family: 'Noto Sans TC', sans-serif; transition: background-color 0.3s ease; }
+        .calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); }
+        .booked-a { background-color: #3b82f6 !important; color: white; }
+        .booked-b { background-color: #10b981 !important; color: white; }
+        .calendar-day.active { border: 2px solid #3b82f6; }
+        .calendar-day.past { opacity: 0.3; cursor: not-allowed !important; pointer-events: none; filter: grayscale(1); }
+        
+        .timeline-scroll {
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+        .timeline-min-width {
+            min-width: 600px;
+        }
+
+        @keyframes modalEnter {
+            from { opacity: 0; transform: scale(0.95); }
+            to { opacity: 1; transform: scale(1); }
+        }
+        .animate-modal { animation: modalEnter 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+    </style>
+</head>
+<body class="bg-slate-50 dark:bg-slate-950 min-h-screen pb-10 text-slate-900 dark:text-slate-100">
+
+    <nav class="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 shadow-sm sticky top-0 z-40">
+        <div class="max-w-7xl mx-auto px-4 py-4 flex justify-between items-center">
+            <div class="flex items-center">
+                <span class="text-xl font-bold tracking-tight leading-none">全富商務中心 <span class="text-blue-600 dark:text-blue-400 text-sm block md:inline md:ml-1 font-medium">會議室預約系統</span></span>
+            </div>
+            
+            <button onclick="toggleDarkMode()" class="p-2 rounded-full bg-slate-100 dark:bg-slate-800 hover:ring-2 hover:ring-blue-500 transition-all">
+                <svg id="moonIcon" class="h-5 w-5 block dark:hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" stroke-width="2"/></svg>
+                <svg id="sunIcon" class="h-5 w-5 text-amber-400 hidden dark:block" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" stroke-width="2"/></svg>
+            </button>
+        </div>
+    </nav>
+
+    <main class="max-w-7xl mx-auto px-4 mt-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+        
+        <div class="lg:col-span-4 space-y-6">
+            <div class="bg-white dark:bg-slate-900 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-800 p-5">
+                <div class="flex justify-between items-center mb-6 px-2">
+                    <h2 id="calendarMonth" class="text-lg font-bold">2024年 5月</h2>
+                    <div class="flex space-x-1">
+                        <button onclick="changeMonth(-1)" class="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full transition"><svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path d="M15 19l-7-7 7-7" stroke-width="2"/></svg></button>
+                        <button onclick="changeMonth(1)" class="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full transition"><svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path d="M9 5l7 7-7 7" stroke-width="2"/></svg></button>
+                    </div>
+                </div>
+                <div class="calendar-grid text-center text-[10px] font-bold text-slate-400 mb-2 uppercase">
+                    <div>日</div><div>一</div><div>二</div><div>三</div><div>四</div><div>五</div><div>六</div>
+                </div>
+                <div id="calendarDays" class="calendar-grid gap-1"></div>
+            </div>
+
+            <!-- 說明卡 -->
+            <div class="bg-slate-900 dark:bg-blue-700 rounded-3xl p-6 text-white shadow-xl">
+                <div class="flex items-start space-x-3">
+                    <div class="bg-blue-500 p-1 rounded-md">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" stroke-width="2"/></svg>
+                    </div>
+                    <div>
+                        <p class="text-[13px] leading-relaxed opacity-90 font-medium">預約輸入範例：A01。過去的時間與日期無法選取，若需刪除現有預約請告知秘書。</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="lg:col-span-8">
+            <div class="bg-white dark:bg-slate-900 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden transition-all">
+                <div class="p-5 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-800/30">
+                    <div>
+                        <h3 class="text-lg font-bold" id="selectedDateDisplay">2024-05-20</h3>
+                        <div class="flex items-center space-x-3 mt-1">
+                            <span class="flex items-center"><span class="w-2 h-2 bg-blue-500 rounded-full mr-1"></span><span class="text-[10px] text-slate-400 font-bold uppercase tracking-widest">會議室 A</span></span>
+                            <span class="flex items-center"><span class="w-2 h-2 bg-emerald-500 rounded-full mr-1"></span><span class="text-[10px] text-slate-400 font-bold uppercase tracking-widest">會議室 B</span></span>
+                        </div>
+                    </div>
+                    <button id="addBookingBtn" onclick="openBookingModal()" class="bg-blue-600 hover:bg-blue-700 text-white px-5 py-2.5 rounded-xl text-xs font-bold transition-all active:scale-95 shadow-lg shadow-blue-500/20">
+                        + 新增預約
+                    </button>
+                </div>
+                
+                <div class="p-0 sm:p-6">
+                    <div class="timeline-scroll px-4 sm:px-0 py-8">
+                        <div class="timeline-min-width">
+                            <div class="grid grid-cols-10 mb-4 text-center text-[10px] text-slate-400 font-black tracking-widest uppercase">
+                                <div>09:00</div><div>10:00</div><div>11:00</div><div>12:00</div><div>13:00</div>
+                                <div>14:00</div><div>15:00</div><div>16:00</div><div>17:00</div><div>18:00</div>
+                            </div>
+
+                            <div class="mb-5 relative">
+                                <div class="absolute -top-4 left-0 text-[9px] font-black text-blue-500 bg-blue-50 dark:bg-blue-900/30 px-2 py-0.5 rounded-full uppercase tracking-tighter">會議室 A</div>
+                                <div class="h-14 bg-slate-100 dark:bg-slate-800/50 rounded-xl relative flex" id="timelineA"></div>
+                            </div>
+
+                            <div class="relative">
+                                <div class="absolute -top-4 left-0 text-[9px] font-black text-emerald-500 bg-emerald-50 dark:bg-emerald-900/30 px-2 py-0.5 rounded-full uppercase tracking-tighter">會議室 B</div>
+                                <div class="h-14 bg-slate-100 dark:bg-slate-800/50 rounded-xl relative flex" id="timelineB"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mt-4 px-4 pb-6 sm:px-0">
+                        <div class="flex justify-between items-center mb-4 border-l-4 border-blue-600 pl-3">
+                            <h4 class="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em]">今日預約清單</h4>
+                            <span class="text-[10px] text-slate-400 italic">欲刪除預約請洽秘書</span>
+                        </div>
+                        <div id="dailyDetailList" class="space-y-2"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <div id="bookingModal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-md hidden items-center justify-center z-50 p-4">
+        <div class="bg-white dark:bg-slate-900 rounded-[2.5rem] w-full max-w-sm shadow-2xl overflow-hidden border border-slate-200 dark:border-slate-800 animate-modal">
+            <div class="p-6 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center">
+                <h3 class="text-xl font-bold">建立預約</h3>
+                <button onclick="closeBookingModal()" class="text-slate-400 hover:bg-slate-100 p-1 rounded-full"><svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path d="M6 18L18 6M6 6l12 12" stroke-width="2"/></svg></button>
+            </div>
+            <form id="modalForm" class="p-8 space-y-5">
+                <div>
+                    <label class="block text-xs font-black text-slate-400 mb-2 uppercase tracking-widest">選擇會議室</label>
+                    <div class="grid grid-cols-2 gap-3">
+                        <label class="cursor-pointer"><input type="radio" name="roomType" value="會議室 A" checked class="peer hidden"><div class="peer-checked:bg-blue-600 peer-checked:text-white bg-slate-100 dark:bg-slate-800 text-slate-500 p-3 text-center rounded-2xl font-bold text-sm transition-all border border-transparent peer-checked:border-blue-400">A</div></label>
+                        <label class="cursor-pointer"><input type="radio" name="roomType" value="會議室 B" class="peer hidden"><div class="peer-checked:bg-emerald-600 peer-checked:text-white bg-slate-100 dark:bg-slate-800 text-slate-500 p-3 text-center rounded-2xl font-bold text-sm transition-all border border-transparent peer-checked:border-emerald-400">B</div></label>
+                    </div>
+                </div>
+                
+                <div>
+                    <label class="block text-xs font-black text-slate-400 mb-2 uppercase tracking-widest">辦公室代號</label>
+                    <input type="text" id="mID" placeholder="範例: A01" required class="w-full px-4 py-3.5 bg-slate-50 dark:bg-slate-800 border-none rounded-2xl outline-none focus:ring-2 focus:ring-blue-500 text-sm font-medium">
+                </div>
+                
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-black text-slate-400 mb-2 uppercase tracking-widest">開始時間</label>
+                        <select id="mStart" onchange="updateEndTimeOptions()" class="w-full px-3 py-3.5 bg-slate-50 dark:bg-slate-800 rounded-2xl outline-none text-sm font-bold">
+                            <!-- JS 動態生成 -->
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-black text-slate-400 mb-2 uppercase tracking-widest">結束時間</label>
+                        <select id="mEnd" class="w-full px-3 py-3.5 bg-slate-50 dark:bg-slate-800 rounded-2xl outline-none text-sm font-bold text-blue-600 dark:text-blue-400">
+                            <!-- JS 動態生成 -->
+                        </select>
+                    </div>
+                </div>
+                
+                <button type="submit" class="w-full bg-slate-900 dark:bg-white dark:text-slate-900 text-white font-bold py-4 rounded-2xl shadow-xl transition-all active:scale-95 text-sm mt-2">確認預訂</button>
+            </form>
+        </div>
+    </div>
+
+    <div id="deleteAuthModal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-md hidden items-center justify-center z-[60] p-4">
+        <div class="bg-white dark:bg-slate-900 rounded-[2.5rem] w-full max-w-xs shadow-2xl border border-slate-200 dark:border-slate-800 animate-modal">
+            <div class="p-8 text-center">
+                <div class="w-16 h-16 bg-blue-50 dark:bg-blue-900/20 rounded-full flex items-center justify-center mx-auto mb-6">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                    </svg>
+                </div>
+                <h4 class="text-lg font-bold mb-2">管理員授權</h4>
+                <p class="text-xs text-slate-500 dark:text-slate-400 mb-6 font-medium">請輸入授權密碼以刪除此預約</p>
+                <input type="password" id="adminPassword" placeholder="輸入密碼" class="w-full px-4 py-3.5 bg-slate-50 dark:bg-slate-800 border-none rounded-2xl outline-none focus:ring-2 focus:ring-blue-500 text-center text-sm font-bold tracking-widest mb-4">
+                <div class="space-y-2">
+                    <button onclick="confirmDelete()" class="w-full bg-slate-900 dark:bg-white dark:text-slate-900 text-white font-bold py-3.5 rounded-2xl shadow-lg transition-all active:scale-95 text-sm">確認刪除</button>
+                    <button onclick="closeDeleteModal()" class="w-full bg-transparent text-slate-400 dark:text-slate-500 font-bold py-2 rounded-2xl text-xs hover:text-slate-600 transition-all">取消操作</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Alert Modal -->
+    <div id="alertModal" class="fixed inset-0 bg-slate-950/60 backdrop-blur-sm hidden items-center justify-center z-[100] p-6">
+        <div class="bg-white dark:bg-slate-900 rounded-[2rem] w-full max-w-xs shadow-2xl border border-red-100 dark:border-red-900/30 overflow-hidden animate-modal">
+            <div class="p-8 text-center">
+                <div class="w-16 h-16 bg-red-50 dark:bg-red-900/20 rounded-full flex items-center justify-center mx-auto mb-4">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /></svg>
+                </div>
+                <h4 id="alertTitle" class="text-lg font-bold mb-2">處理失敗</h4>
+                <p id="alertMessage" class="text-sm text-slate-500 mb-6 font-medium"></p>
+                <button onclick="closeAlert()" class="w-full bg-slate-800 text-white font-bold py-3.5 rounded-2xl transition-all active:scale-95">我知道了</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let isDark = false;
+        let viewDate = new Date();
+        let selectedDate = new Date();
+        let currentDeletingID = null;
+        
+        let reservations = [
+            { id: 1, room: "會議室 A", date: getFormattedDate(new Date()), start: "09:00", end: "11:00", resID: "A01" }
+        ];
+
+        function getFormattedDate(date) {
+            const d = new Date(date);
+            const y = d.getFullYear();
+            const m = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            return `${y}-${m}-${day}`;
+        }
+
+        window.onload = () => {
+            if (localStorage.theme === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+                document.documentElement.classList.add('dark');
+                isDark = true;
+            }
+            renderCalendar();
+            renderDailySchedule();
+            document.getElementById('adminPassword').addEventListener('keypress', (e) => { if (e.key === 'Enter') confirmDelete(); });
+        };
+
+        function toggleDarkMode() {
+            isDark = !isDark;
+            document.documentElement.classList.toggle('dark');
+            localStorage.theme = isDark ? 'dark' : 'light';
+        }
+
+        function showAlert(msg, title = "操作提醒") {
+            document.getElementById('alertTitle').innerText = title;
+            document.getElementById('alertMessage').innerText = msg;
+            document.getElementById('alertModal').classList.replace('hidden', 'flex');
+        }
+
+        function closeAlert() { document.getElementById('alertModal').classList.replace('flex', 'hidden'); }
+
+        function renderCalendar() {
+            const container = document.getElementById('calendarDays');
+            const monthTitle = document.getElementById('calendarMonth');
+            container.innerHTML = '';
+            const year = viewDate.getFullYear();
+            const month = viewDate.getMonth();
+            monthTitle.innerText = `${year}年 ${month + 1}月`;
+            
+            const firstDay = new Date(year, month, 1).getDay();
+            const lastDate = new Date(year, month + 1, 0).getDate();
+            const todayStr = getFormattedDate(new Date());
+
+            for (let i = 0; i < firstDay; i++) container.innerHTML += `<div></div>`;
+            for (let day = 1; day <= lastDate; day++) {
+                const currentLoopDate = new Date(year, month, day);
+                const dateStr = getFormattedDate(currentLoopDate);
+                const isPast = dateStr < todayStr;
+                
+                const dayRes = reservations.filter(r => r.date === dateStr);
+                const hasA = dayRes.some(r => r.room === "會議室 A");
+                const hasB = dayRes.some(r => r.room === "會議室 B");
+                const isActive = getFormattedDate(selectedDate) === dateStr;
+                
+                container.innerHTML += `
+                    <div onclick="${isPast ? '' : `selectDate(${year}, ${month}, ${day})`}" 
+                         class="h-10 flex flex-col items-center justify-center rounded-xl transition-all ${isPast ? 'past' : 'cursor-pointer hover:bg-blue-50 dark:hover:bg-blue-900/20'} ${isActive ? 'active bg-blue-50 dark:bg-blue-900/30 ring-2 ring-blue-500 shadow-sm' : ''}">
+                        <span class="text-xs font-bold ${isActive ? 'text-blue-600' : 'text-slate-600 dark:text-slate-300'}">${day}</span>
+                        <div class="flex space-x-0.5 mt-0.5">
+                            ${hasA ? '<div class="w-1.5 h-1.5 bg-blue-500 rounded-full"></div>' : ''}
+                            ${hasB ? '<div class="w-1.5 h-1.5 bg-green-500 rounded-full"></div>' : ''}
+                        </div>
+                    </div>
+                `;
+            }
+        }
+
+        function changeMonth(delta) { viewDate.setMonth(viewDate.getMonth() + delta); renderCalendar(); }
+
+        function selectDate(y, m, d) {
+            selectedDate = new Date(y, m, d);
+            const dateStr = getFormattedDate(selectedDate);
+            document.getElementById('selectedDateDisplay').innerText = dateStr;
+            
+            // 如果是過去日期，隱藏按鈕 (雖然月曆已經擋掉點擊，但二次保險)
+            const isPast = dateStr < getFormattedDate(new Date());
+            document.getElementById('addBookingBtn').style.display = isPast ? 'none' : 'block';
+            
+            renderCalendar();
+            renderDailySchedule();
+        }
+
+        function updateStartTimeOptions() {
+            const startSelect = document.getElementById('mStart');
+            const endSelect = document.getElementById('mEnd');
+            const todayStr = getFormattedDate(new Date());
+            const isToday = getFormattedDate(selectedDate) === todayStr;
+            const currentHour = new Date().getHours();
+            
+            let html = "";
+            const hours = ["09","10","11","12","13","14","15","16","17"];
+            
+            hours.forEach(h => {
+                const hourNum = parseInt(h);
+                // 如果是今天，過濾掉過去的時間
+                if (isToday && hourNum <= currentHour) return;
+                html += `<option value="${h}:00">${h}:00</option>`;
+            });
+            
+            if (html === "") {
+                startSelect.innerHTML = `<option disabled>今日已無時段</option>`;
+            } else {
+                startSelect.innerHTML = html;
+                updateEndTimeOptions();
+            }
+        }
+
+        function updateEndTimeOptions() {
+            const startVal = document.getElementById('mStart').value;
+            if (!startVal || startVal.includes("無時段")) return;
+            
+            const startHour = parseInt(startVal.split(':')[0]);
+            const endSelect = document.getElementById('mEnd');
+            let html = "";
+            
+            for(let h = startHour + 1; h <= 18; h++) {
+                const hStr = String(h).padStart(2, '0');
+                html += `<option value="${hStr}:00">${hStr}:00</option>`;
+            }
+            endSelect.innerHTML = html;
+        }
+
+        function renderDailySchedule() {
+            const dateStr = getFormattedDate(selectedDate);
+            const dayBookings = reservations.filter(r => r.date === dateStr);
+            const timelineA = document.getElementById('timelineA');
+            const timelineB = document.getElementById('timelineB');
+            const detailList = document.getElementById('dailyDetailList');
+            
+            timelineA.innerHTML = ''; timelineB.innerHTML = ''; detailList.innerHTML = '';
+            for(let i=0; i<10; i++) {
+                const line = `<div class="flex-1 border-r border-slate-200 dark:border-slate-700/30 last:border-0 h-full"></div>`;
+                timelineA.innerHTML += line; timelineB.innerHTML += line;
+            }
+
+            dayBookings.forEach(res => {
+                const startH = parseInt(res.start.split(':')[0]);
+                const endH = parseInt(res.end.split(':')[0]);
+                const left = (startH - 9) * 10;
+                const width = (endH - startH) * 10;
+                const duration = endH - startH;
+                
+                let color = "bg-green-50 dark:bg-green-900/10 text-green-700";
+                if (duration > 5) color = "bg-red-50 dark:bg-red-900/10 text-red-700";
+                else if (duration > 3) color = "bg-yellow-50 dark:bg-yellow-900/10 text-yellow-700";
+
+                const block = `<div class="absolute top-1 bottom-1 ${res.room === '會議室 A' ? 'booked-a' : 'booked-b'} rounded-lg flex items-center justify-center text-[10px] font-black shadow-lg" style="left: calc(${left}% + 3px); width: calc(${width}% - 6px); opacity: 0.95;">${res.resID}</div>`;
+                if(res.room === '會議室 A') timelineA.innerHTML += block; else timelineB.innerHTML += block;
+
+                detailList.innerHTML += `
+                    <div class="flex items-center p-3.5 ${color} rounded-2xl border shadow-sm transition-all relative group">
+                        <div class="w-1.5 h-10 ${res.room === '會議室 A' ? 'bg-blue-500' : 'bg-emerald-500'} rounded-full mr-4"></div>
+                        <div class="flex-1">
+                            <div class="flex justify-between items-center mb-1">
+                                <span class="text-[10px] font-black uppercase opacity-60">${res.room}</span>
+                                <span class="text-[10px] font-mono font-black opacity-80 px-2 py-0.5 rounded-md">${res.start} - ${res.end} (${duration}H)</span>
+                            </div>
+                            <div class="text-[11px] font-bold tracking-wider">辦公室代號: ${res.resID}</div>
+                        </div>
+                        <button onclick="deleteBooking(${res.id})" class="ml-2 p-2 hover:bg-red-100 text-red-400 rounded-full transition-colors">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                        </button>
+                    </div>
+                `;
+            });
+            if(dayBookings.length === 0) detailList.innerHTML = `<div class="text-center py-10 text-slate-400 italic text-xs">該日期目前尚無排程</div>`;
+        }
+
+        function openBookingModal() {
+            updateStartTimeOptions();
+            if (document.getElementById('mStart').innerHTML.includes("無時段")) {
+                showAlert("今日可預約時段已過，請選擇其他日期。", "無法預約");
+                return;
+            }
+            document.getElementById('bookingModal').classList.replace('hidden', 'flex');
+        }
+
+        function closeBookingModal() { document.getElementById('bookingModal').classList.replace('flex', 'hidden'); }
+
+        function deleteBooking(id) {
+            currentDeletingID = id;
+            document.getElementById('adminPassword').value = '';
+            document.getElementById('deleteAuthModal').classList.replace('hidden', 'flex');
+            setTimeout(() => document.getElementById('adminPassword').focus(), 100);
+        }
+
+        function closeDeleteModal() { document.getElementById('deleteAuthModal').classList.replace('flex', 'hidden'); }
+
+        function confirmDelete() {
+            if (document.getElementById('adminPassword').value === "8888") {
+                reservations = reservations.filter(res => res.id !== currentDeletingID);
+                renderCalendar(); renderDailySchedule(); closeDeleteModal(); showAlert("預約已成功移除。", "刪除成功");
+            } else { closeDeleteModal(); showAlert("密碼不正確。若有需求請告知秘書。", "權限不足"); }
+        }
+
+        document.getElementById('modalForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const dateStr = getFormattedDate(selectedDate);
+            const todayStr = getFormattedDate(new Date());
+            const currentHour = new Date().getHours();
+            
+            const room = document.querySelector('input[name="roomType"]:checked').value;
+            const start = document.getElementById('mStart').value;
+            const end = document.getElementById('mEnd').value;
+            const resID = document.getElementById('mID').value;
+            
+            const startH = parseInt(start.split(':')[0]);
+            const endH = parseInt(end.split(':')[0]);
+
+            // 二次邏輯檢查
+            if (dateStr < todayStr || (dateStr === todayStr && startH <= currentHour)) {
+                showAlert("無法預約過去的時間時段。", "時光錯誤");
+                return;
+            }
+            
+            const conflict = reservations.find(r => r.date === dateStr && r.room === room && !(endH <= parseInt(r.start.split(':')[0]) || startH >= parseInt(r.end.split(':')[0])));
+            if(conflict) { showAlert(`此時段已被 [${conflict.resID}] 預約。`, "時段重疊"); return; }
+
+            reservations.push({ id: Date.now(), room, date: dateStr, start, end, resID });
+            renderCalendar(); renderDailySchedule(); closeBookingModal(); this.reset();
+        });
+    </script>
+</body>
+</html>
